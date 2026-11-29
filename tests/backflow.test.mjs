@@ -260,7 +260,32 @@ for (const field of ['summary', 'reference']) for (const size of [101, 114]) tes
   const input = JSON.parse(requests[0].messages[0].content);
   assert.equal(input.maxCharacters, 100, '100 remains the requested summary target');
   assert.equal(input.conversations[0].messages[0].text, original);
-  assert.equal(reference.slice(reference.indexOf('\n') + 1), summary, 'the complete valid result is neither clipped nor replaced with original SMS');
+  const materialStart = reference.indexOf('[手机参考；');
+  assert.ok(materialStart >= 0);
+  assert.equal(reference.slice(reference.indexOf('\n', materialStart) + 1), summary, 'the complete valid result is neither clipped nor replaced with original SMS');
   assert.deepEqual(store.read(), before);
   assert.equal(h.metadataSaves, saves); assert.equal(h.settingsSaves, 0);
+});
+
+for (const hostKind of ['native', 'luker']) for (const summarized of [false, true]) test(`${hostKind}: ${summarized ? 'summary' : 'raw'} SMS injection names the completed conversation and permits only new exchanges`, async () => {
+  const { h, target, store, batch } = setup(undefined, hostKind), requests = [];
+  await store.appendMessages('lin', [{ id: 'sent', role: 'user', text: summarized ? '合成短信原文。'.repeat(600) : '我已经把书放在前台。', batch }, { id: 'received', role: 'assistant', text: '好，我会去取。', batch }]);
+  const before = structuredClone(store.read()), saves = h.metadataSaves;
+  const reference = await createBackflowService({ target, store, modelClient: client(requests, '双方已经约好到前台取书。') }).prepare();
+  for (const meaning of ['已经发生的短信对话', '承接对话之后的行动、反应或影响', '不复述、改写、重演这轮对话', '不再次输出同一批短信的标签', '当前剧情确有新收发则正常写']) assert.ok(reference.includes(meaning), meaning);
+  assert.equal(reference.split('已经发生的短信对话').length - 1, 1);
+  assert.equal(requests.length, Number(summarized)); assert.equal(h.metadataSaves, saves); assert.deepEqual(store.read(), before);
+  if (summarized) {
+    assert.ok(reference.includes('双方已经约好到前台取书。'));
+    assert.equal(JSON.parse(requests[0].messages[0].content).conversations[0].messages[0].text, '合成短信原文。'.repeat(600));
+  } else assert.ok(reference.includes('我已经把书放在前台。'));
+});
+
+test('directory-only and empty-summary references carry no completed-conversation instruction', async () => {
+  const { target, store, batch } = setup(), requests = [];
+  await store.saveGroup('', { name: '合成目录群', memberIds: ['lin'], userIsMember: true });
+  const service = createBackflowService({ target, store, modelClient: client(requests, '') });
+  assert.doesNotMatch(await service.prepare(), /已经发生的短信对话|不复述、改写、重演/);
+  await store.appendMessage('lin', { id: 'long-empty', role: 'user', text: '长合成短信。'.repeat(700), batch });
+  const result = await service.prepare(); assert.match(result, /合成目录群/); assert.doesNotMatch(result, /已经发生的短信对话|不复述、改写、重演/); assert.equal(requests.length, 1);
 });

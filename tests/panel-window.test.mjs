@@ -94,3 +94,52 @@ test('mobile host input closes without consuming the click, while redirected pan
   assert.equal(closes, 2, 'outside physical endpoints remain outside after browser touch adjustment');
   assert.equal(blocked, 2, 'retargeted own-panel action is consumed');
 });
+
+function keyboardFixture() {
+  const target = new Target(), panel = { getBoundingClientRect: () => rect(10, 20, 370, 220) };
+  const textarea = { tagName: 'TEXTAREA', matches: selectors => selectors.split(',').map(item => item.trim()).includes('textarea'), readOnly: false, disabled: false };
+  let closes = 0, blocked = 0;
+  layout.bindOutsideClose({ target, panel, close: () => closes++ });
+  const emit = (type, path, y = 400) => target.emit(type, { clientX: 200, clientY: y, composedPath: () => path,
+    preventDefault: () => blocked++, stopImmediatePropagation: () => blocked++ });
+  return { target, panel, textarea, emit, counts: () => [closes, blocked] };
+}
+
+test('internal SMS textarea keeps its real event path when keyboard layout moves the panel away from the touch coordinates', () => {
+  const f = keyboardFixture(), path = [f.textarea, f.panel, f.target];
+  for (const type of ['pointerdown', 'pointerup', 'click']) f.emit(type, path);
+  assert.deepEqual(f.counts(), [0, 0], 'opening keyboard must preserve the phone and the original input click');
+  for (const type of ['pointerdown', 'pointerup', 'click']) f.emit(type, [f.target]);
+  assert.deepEqual(f.counts(), [1, 0], 'later actual outside clicks still dismiss');
+});
+
+test('an outside-classified gesture cannot consume a final click delivered to the internal editor', () => {
+  const f = keyboardFixture();
+  f.emit('pointerdown', [f.panel, f.target]); f.emit('pointerup', [f.panel, f.target]);
+  f.emit('click', [f.textarea, f.panel, f.target]);
+  assert.deepEqual(f.counts(), [0, 0]);
+  for (const type of ['pointerdown', 'pointerup', 'click']) f.emit(type, [f.panel, f.target]);
+  assert.deepEqual(f.counts(), [1, 2], 'adjusted blank panel edges retain their previous dismissal contract');
+});
+
+test('an internal editor pointerup cancels an outside gesture despite stale coordinates', () => {
+  const f = keyboardFixture();
+  f.emit('pointerdown', [f.target]); f.emit('pointerup', [f.textarea, f.panel, f.target]); f.emit('click', [f.target]);
+  assert.deepEqual(f.counts(), [0, 0]);
+});
+
+test('text inputs and editable descendants receive keyboard path priority without protecting host textareas or readonly controls', () => {
+  for (const type of ['text', 'search', 'email', 'tel', 'url', 'password', 'number', 'contenteditable']) {
+    const f = keyboardFixture();
+    const editor = type === 'contenteditable' ? { isContentEditable: true } : { tagName: 'INPUT', type, matches: selectors => selectors.split(',').map(item => item.trim()).includes('input') };
+    for (const phase of ['pointerdown', 'pointerup', 'click']) f.emit(phase, [{}, editor, f.panel, f.target]);
+    assert.deepEqual(f.counts(), [0, 0], type);
+    for (const phase of ['pointerdown', 'pointerup', 'click']) f.emit(phase, [f.textarea, f.target]);
+    assert.deepEqual(f.counts(), [1, 0], `${type}: host textarea still closes and receives its original click`);
+  }
+  for (const field of ['readOnly', 'disabled']) {
+    const f = keyboardFixture(); f.textarea[field] = true;
+    for (const phase of ['pointerdown', 'pointerup', 'click']) f.emit(phase, [f.textarea, f.panel, f.target]);
+    assert.deepEqual(f.counts(), [1, 2], field);
+  }
+});
