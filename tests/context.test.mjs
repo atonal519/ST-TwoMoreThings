@@ -1,3 +1,4 @@
+import { readTimeline } from '../src/timeline.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHarness } from './harness.mjs';
@@ -59,14 +60,15 @@ function continuityHarness(hostKind = 'native') {
 
 test('group references preserve member knowledge, full message projection and only the latest story without todos or writes', async () => {
   const { h, target, store, reader } = continuityHarness();
+  for (const id of ['plans', 'observer']) for (const row of store.read().conversations[id]) row.batch = readTimeline(target.messages);
   const before = structuredClone(target.metadata);
   const context = await reader.readForContact('lin');
-  assert.deepEqual([...new Set(context.phoneContext.map(row => row.conversationId))].sort(), ['current', 'observer', 'plans']);
+  assert.deepEqual([...new Set(context.phoneContext.map(row => row.conversationId))].sort(), ['observer', 'plans']);
   const agreement = context.phoneContext.find(row => row.source.id === 'agreement');
   assert.deepEqual(agreement.knownToIds, ['lin', 'zhou', '@user']);
   assert.equal(agreement.author.personId, 'zhou');
   assert.equal(agreement.time, '2026-10-18 15:31');
-  assert.equal(agreement.sourceBatch.key, '[0,"2026-10-18","15:30"]');
+  assert.equal(agreement.sourceBatch.key, readTimeline(target.messages).key);
   assert.equal(agreement.translation, 'Meet here at nineteen on Tuesday.');
   assert.equal(agreement.replyTo.messageText, '[图片：周二见面地点的路牌]');
   assert.deepEqual(context.phoneContext.find(row => row.conversationId === 'observer').knownToIds, ['lin', 'other']);
@@ -114,10 +116,10 @@ test('real private arrangements retain their full saved history and remain scope
 
 test('group references preserve all projected messages and complete long quotes', async () => {
   const { h, target, reader } = continuityHarness();
-  const state = target.metadata.pocketPhone;
+  const state = target.metadata.pocketPhone, batch = readTimeline(target.messages);
   state.conversations.plans = [
-    { id: 'outside', speakerId: 'lin', text: '引用'.repeat(4000) },
-    ...Array.from({ length: 10 }, (_, index) => ({ id: `m-${index}`, speakerId: 'zhou', text: `${index}:${'整句'.repeat(60)}`, timeLabel: `16:${index}`, batch: { key: '[0]' }, ...(index === 9 ? { replyToId: 'outside' } : {}) })),
+    { id: 'outside', speakerId: 'lin', text: '引用'.repeat(4000), batch },
+    ...Array.from({ length: 10 }, (_, index) => ({ id: `m-${index}`, speakerId: 'zhou', text: `${index}:${'整句'.repeat(60)}`, timeLabel: `16:${index}`, batch, ...(index === 9 ? { replyToId: 'outside' } : {}) })),
   ];
   let context = await reader.readForContact('lin');
   assert.ok(JSON.stringify(context.phoneContext).length > 6000);
@@ -131,7 +133,7 @@ test('group references preserve all projected messages and complete long quotes'
   for (let index = 0; index < 12; index++) {
     const id = `extra-${index}`;
     state.groups.push({ id, name: `群${index}`, memberIds: ['lin'], userIsMember: false });
-    state.conversations[id] = [{ id, speakerId: 'lin', text: '完整长句'.repeat(200), batch: { key: '[0]' } }];
+    state.conversations[id] = [{ id, speakerId: 'lin', text: '完整长句'.repeat(200), batch }];
   }
   context = await reader.readForContact('lin');
   assert.ok(JSON.stringify(context.phoneContext).length > 6000);
@@ -142,6 +144,7 @@ test('group references preserve all projected messages and complete long quotes'
 
 for (const hostKind of ['native', 'luker']) test(`${hostKind}: actual SMS/group/social services receive scoped groups in their original single request`, async () => {
   const { h, target, store, reader } = continuityHarness(hostKind);
+  for (const id of ['plans', 'observer']) for (const row of store.read().conversations[id]) row.batch = readTimeline(target.messages);
   const modelClient = createModelClient({ host: h.host, sourceProvider: createApiSettings({ host: h.host }) });
   const requestInput = () => JSON.parse(h.modelRequests.at(-1).body.messages.find(row => row.role === 'user').content);
   h.completion = { choices: [{ message: { content: '{"messages":[{"text":"好，那就休息。"}],"todoSuggestions":[]}' } }] };

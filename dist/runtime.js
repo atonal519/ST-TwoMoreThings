@@ -10309,7 +10309,7 @@ function Jc(e, t) {
 }
 //#endregion
 //#region src/release.js
-var Yc = "https://cdn.jsdelivr.net/gh/atonal519/ST-TwoMoreThings@f3a5c271882925d8e379dac6ab69da225aebd30f/embed.js", Xc = "docs/updates-0.7.5.md";
+var Yc = "https://cdn.jsdelivr.net/gh/atonal519/ST-TwoMoreThings@f3a5c271882925d8e379dac6ab69da225aebd30f/embed.js", Xc = "docs/updates-0.7.6.md";
 async function Zc({ url: e = "https://cdn.jsdelivr.net/gh/atonal519/ST-TwoMoreThings@latest/release.json", fetchImpl: t = globalThis.fetch, timeoutMs: n = 5e3 } = {}) {
 	let r = new AbortController(), i = setTimeout(() => r.abort(), n);
 	try {
@@ -11055,21 +11055,21 @@ function Jl(e) {
 //#endregion
 //#region src/phone-context.js
 var Yl = (e) => [.../* @__PURE__ */ new Set([...e.memberIds || [], ...e.userIsMember ? ["@user"] : []])], Xl = (e, t) => Object.hasOwn(e, "knownToIds") ? Array.isArray(e.knownToIds) ? e.knownToIds : [] : Yl(t);
-function Zl(e, t, n) {
-	return n.length ? (e.conversations[t.id] || []).filter((r) => {
+function Zl(e, t, n, r = e.conversations[t.id] || []) {
+	return n.length ? r.filter((r) => {
 		let i = Xl(r, t), a = new Set(i.map((t) => Ct(e, t)));
 		return n.every((t) => a.has(Ct(e, t)));
 	}) : [];
 }
 var Ql = (e) => e?.nickname || e?.name || "", $l = (e) => e.publishedAt || [e.storyDate, e.timeLabel].filter(Boolean).join(" ") || e.createdAt || "";
-function eu(e, { anchor: t, targetIds: n = [], publicOnly: r = !1, excludeApps: i = [], excludeConversationId: a, defaultUser: o = "" } = {}) {
-	let s = new Map((e.contacts || []).map((e) => [e.id, e])), c = [...new Set(n)], l = new Set(c.map((t) => Ct(e, t))), u = r || !c.length || c.some((e) => e !== "@user" && !s.has(e)), d = new Set(i), f = [], p = (t) => ({
+function eu(e, { anchor: t, targetIds: n = [], publicOnly: r = !1, excludeApps: i = [], excludeConversationId: a, defaultUser: o = "", messageScope: s = "past" } = {}) {
+	let c = new Map((e.contacts || []).map((e) => [e.id, e])), l = [...new Set(n)], u = new Set(l.map((t) => Ct(e, t))), d = r || !l.length || l.some((e) => e !== "@user" && !c.has(e)), f = new Set(i), p = [], m = (t) => ({
 		id: t,
-		name: t === "@user" ? Ql(e.userProfile) || o || "我" : Ql(s.get(t)),
-		...t === "@user" || s.has(t) ? { personId: t } : {}
-	}), m = (t, n, r, i, a, o = {}, s = [], c = "") => {
-		if (d.has(t) || !a) return;
-		let p = {
+		name: t === "@user" ? Ql(e.userProfile) || o || "我" : Ql(c.get(t)),
+		...t === "@user" || c.has(t) ? { personId: t } : {}
+	}), h = (t, n, r, i, a, o = {}, s = [], c = "") => {
+		if (f.has(t) || !a) return;
+		let l = {
 			source: {
 				app: t,
 				kind: n,
@@ -11081,17 +11081,17 @@ function eu(e, { anchor: t, targetIds: n = [], publicOnly: r = !1, excludeApps: 
 			visibility: o.knownToIds ? "members" : "public",
 			...o
 		};
-		delete p.parentId;
-		let m = i.personId && l.has(Ct(e, i.personId)) ? 0 : s.some((t) => l.has(Ct(e, t))) ? 1 : 2;
-		f.push({
-			row: p,
-			rank: u ? 2 : m,
-			index: f.length,
+		delete l.parentId;
+		let m = i.personId && u.has(Ct(e, i.personId)) ? 0 : s.some((t) => u.has(Ct(e, t))) ? 1 : 2;
+		p.push({
+			row: l,
+			rank: d ? 2 : m,
+			index: p.length,
 			createdAt: typeof c == "string" ? c : ""
 		});
 	};
-	if (!u && !d.has("messages")) {
-		let n = [...(e.contacts || []).map((e) => ({
+	if (!d && !f.has("messages")) {
+		let n = s === "current-groups", r = [...(e.contacts || []).map((e) => ({
 			id: e.id,
 			kind: "private",
 			knownToIds: ["@user", e.id]
@@ -11100,41 +11100,41 @@ function eu(e, { anchor: t, targetIds: n = [], publicOnly: r = !1, excludeApps: 
 			kind: "group",
 			group: e
 		}))];
-		for (let r of n) {
-			if (r.id === a || !r.group && !c.every((t) => r.knownToIds.some((n) => Ct(e, n) === Ct(e, t)))) continue;
-			let n = pn(r.group ? Zl(e, r.group, c) : e.conversations[r.id] || [], t).past.flatMap((e) => e.messages);
-			for (let e of n) {
-				let { role: t, speakerId: i, ...a } = le(e, n), o = i || (t === "user" ? "@user" : r.id);
-				m("messages", r.kind, e.id, p(o), a.text, {
-					...a,
-					conversationId: r.id,
-					knownToIds: r.group ? Xl(e, r.group) : r.knownToIds,
+		for (let i of r) {
+			if (i.id === a || n && !i.group || !i.group && !l.every((t) => i.knownToIds.some((n) => Ct(e, n) === Ct(e, t)))) continue;
+			let r = e.conversations[i.id] || [], o = n ? t?.key ? mn(r, t) : [] : r, s = i.group ? Zl(e, i.group, l, o) : o, c = n ? s : pn(s, t).past.flatMap((e) => e.messages);
+			for (let e of c) {
+				let { role: t, speakerId: n, ...r } = le(e, c), a = n || (t === "user" ? "@user" : i.id);
+				h("messages", i.kind, e.id, m(a), r.text, {
+					...r,
+					conversationId: i.id,
+					knownToIds: i.group ? Xl(e, i.group) : i.knownToIds,
 					time: $l(e),
 					...e.batch ? { sourceBatch: e.batch } : {}
-				}, r.group ? Xl(e, r.group) : r.knownToIds, e.createdAt);
+				}, i.group ? Xl(e, i.group) : i.knownToIds, e.createdAt);
 			}
 		}
 	}
-	if (!d.has("social")) {
+	if (!f.has("social")) {
 		let t = new Map([...(e.social?.npcs || []).map((e) => [e.id, {
 			id: e.id,
 			name: Ql(e)
-		}]), ...[...s.values()].map((e) => [e.id, p(e.id)])]);
+		}]), ...[...c.values()].map((e) => [e.id, m(e.id)])]);
 		for (let n of e.social?.posts || []) {
 			let e = t.get(n.authorId);
 			if (!e) continue;
 			let r = (n.comments || []).map((e) => e.role === "user" ? "@user" : t.get(e.authorId)?.personId).filter(Boolean);
-			m("social", "post", n.id, e, n.text || (n.image?.description ? "[图片]" : ""), {
+			h("social", "post", n.id, e, n.text || (n.image?.description ? "[图片]" : ""), {
 				...n.translation ? { translation: n.translation } : {},
 				...n.image?.description ? { image: { description: n.image.description } } : {},
 				time: $l(n)
 			}, r, n.createdAt);
 			for (let [r, i] of (n.comments || []).entries()) {
-				let a = i.role === "user" ? p("@user") : t.get(i.authorId) || {
+				let a = i.role === "user" ? m("@user") : t.get(i.authorId) || {
 					...i.authorId ? { id: i.authorId } : {},
 					name: i.name || ""
 				};
-				m("social", "comment", i.id || `${n.id}:comment:${r}`, a, i.text, {
+				h("social", "comment", i.id || `${n.id}:comment:${r}`, a, i.text, {
 					parentId: n.id,
 					...i.translation ? { translation: i.translation } : {},
 					...i.replyToId ? { replyToId: i.replyToId } : {},
@@ -11143,18 +11143,18 @@ function eu(e, { anchor: t, targetIds: n = [], publicOnly: r = !1, excludeApps: 
 			}
 		}
 	}
-	if (!d.has("liangshi")) {
+	if (!f.has("liangshi")) {
 		let t = new Map((e.liangshi?.accounts || []).map((t) => [t.id, {
 			id: t.id,
 			name: t.ownerId === "@user" ? Ql(e.userProfile) || o || t.name || "" : t.name || "",
 			...t.handle ? { handle: t.handle } : {},
-			...t.ownerId === "@user" ? { personId: "@user" } : t.handle && s.has(t.contactId) ? { personId: t.contactId } : {}
+			...t.ownerId === "@user" ? { personId: "@user" } : t.handle && c.has(t.contactId) ? { personId: t.contactId } : {}
 		}]));
 		for (let n of e.liangshi?.posts || []) {
 			let e = t.get(n.authorId);
 			if (!e) continue;
 			let r = [...n.comments || [], ...n.reposts || []].map((e) => t.get(e.authorId)?.personId).filter(Boolean);
-			m("liangshi", "post", n.id, e, n.text || (n.image?.description ? "[图片]" : ""), {
+			h("liangshi", "post", n.id, e, n.text || (n.image?.description ? "[图片]" : ""), {
 				time: $l(n),
 				...n.editedAt ? { editedAt: n.editedAt } : {},
 				...n.translation ? { translation: n.translation } : {},
@@ -11163,7 +11163,7 @@ function eu(e, { anchor: t, targetIds: n = [], publicOnly: r = !1, excludeApps: 
 			}, r, n.createdAt);
 			for (let r of ["comments", "reposts"]) for (let [i, a] of (n[r] || []).entries()) {
 				let o = t.get(a.authorId);
-				o && m("liangshi", r === "comments" ? "comment" : "repost", a.id || `${n.id}:${r}:${i}`, o, a.text || (a.image?.description ? "[图片]" : ""), {
+				o && h("liangshi", r === "comments" ? "comment" : "repost", a.id || `${n.id}:${r}:${i}`, o, a.text || (a.image?.description ? "[图片]" : ""), {
 					parentId: n.id,
 					...a.image?.description ? { image: { description: a.image.description } } : {},
 					...a.translation ? { translation: a.translation } : {},
@@ -11177,15 +11177,15 @@ function eu(e, { anchor: t, targetIds: n = [], publicOnly: r = !1, excludeApps: 
 			}
 		}
 	}
-	if (!d.has("forum")) for (let t of e.forum?.posts || []) {
-		m("forum", "post", t.id, { name: t.author }, t.content || (t.image?.description ? "[图片]" : ""), {
+	if (!f.has("forum")) for (let t of e.forum?.posts || []) {
+		h("forum", "post", t.id, { name: t.author }, t.content || (t.image?.description ? "[图片]" : ""), {
 			title: t.title,
 			time: $l(t),
 			...t.image?.description ? { image: { description: t.image.description } } : {},
 			...t.titleTranslation ? { titleTranslation: t.titleTranslation } : {},
 			...t.contentTranslation ? { translation: t.contentTranslation } : {}
 		}, [], t.createdAt);
-		for (let [e, n] of (t.comments || []).entries()) m("forum", "comment", n.id || `${t.id}:comment:${e}`, { name: n.author }, n.text || (n.image?.description ? "[图片]" : ""), {
+		for (let [e, n] of (t.comments || []).entries()) h("forum", "comment", n.id || `${t.id}:comment:${e}`, { name: n.author }, n.text || (n.image?.description ? "[图片]" : ""), {
 			parentId: t.id,
 			time: $l(n),
 			...n.image?.description ? { image: { description: n.image.description } } : {},
@@ -11193,8 +11193,8 @@ function eu(e, { anchor: t, targetIds: n = [], publicOnly: r = !1, excludeApps: 
 			...n.replyToId ? { replyToId: n.replyToId } : {}
 		}, [], n.createdAt);
 	}
-	let h = (e, t) => String(t.row.time).localeCompare(String(e.row.time), void 0, { numeric: !0 }) || t.createdAt.localeCompare(e.createdAt) || t.index - e.index;
-	return f.sort((e, t) => e.rank - t.rank || h(e, t)).map((e) => e.row);
+	let g = (e, t) => String(t.row.time).localeCompare(String(e.row.time), void 0, { numeric: !0 }) || t.createdAt.localeCompare(e.createdAt) || t.index - e.index;
+	return p.sort((e, t) => e.rank - t.rank || g(e, t)).map((e) => e.row);
 }
 //#endregion
 //#region src/notifications.js
@@ -12641,7 +12641,8 @@ function Iu({ target: e, store: t, qqjBridgeProvider: n = () => globalThis.qqj_v
 				anchor: f.batch,
 				targetIds: [n],
 				excludeApps: ["forum"],
-				excludeConversationId: n
+				excludeConversationId: n,
+				messageScope: "current-groups"
 			}), _ = r.context([...f.story.map((e) => e.text), N(m.at(-1) || {})].join("\n"), e.id), v = "", y = a.select(), b = y.bridge, x = a.readStoryMemory(y), S = Fu([c], b, void 0, i).get(n);
 			if (S && b?.readContext) {
 				let e = [
@@ -12903,7 +12904,8 @@ function Iu({ target: e, store: t, qqjBridgeProvider: n = () => globalThis.qqj_v
 				anchor: c.batch,
 				targetIds: s.memberIds,
 				excludeApps: ["forum"],
-				excludeConversationId: n
+				excludeConversationId: n,
+				messageScope: "current-groups"
 			}), g = r.context([...c.story.map((e) => e.text), N(u.at(-1) || {})].join("\n"), e.id), _ = s.memberIds.map((e) => {
 				let t = i.contacts.find((t) => t.id === e);
 				if (!t) throw Error("有群成员不在联系人中，请编辑群聊重新选择。");
@@ -14392,7 +14394,7 @@ function ff({ value: e = "", theme: t, busy: n, chat: r = !1, preview: i, defaul
 }
 //#endregion
 //#region src/version.js
-var pf = "0.7.5";
+var pf = "0.7.6";
 //#endregion
 //#region src/ui/settings.js
 function mf(e, t, n) {
@@ -16990,7 +16992,7 @@ function Ip({ mount: e, store: t, messages: n, inspectPhone: r, diary: i, camera
     @font-face { font-family: PocketPhoneKorean; src: url("${v("assets/gaegu-korean-400-normal.woff2")}") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7FF; }
     @font-face { font-family: PocketPhoneJapanese; src: url("${v("assets/yomogi-japanese-400-normal.woff2")}") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }`, P.head.append(ue);
 	let de = P.createElement("link");
-	de.rel = "stylesheet", de.href = v("style.css?v=release-0.7.5");
+	de.rel = "stylesheet", de.href = v("style.css?v=release-0.7.6");
 	let fe = !1;
 	de.onload = () => {
 		fe = !0, F.style.removeProperty("display"), he.refresh(), Et(), R.conflict && !F.hidden && Rt() && P.activeElement === le && I.querySelector("[data-action=\"conflict-continue\"]").focus({ preventScroll: !0 });

@@ -1,14 +1,14 @@
 import { contextMessage } from './content.js';
-import { partitionHistory } from './timeline.js';
+import { partitionHistory, currentMessages } from './timeline.js';
 import { identityOwnerId } from './identities.js';
 
 export const groupAudience = group => [...new Set([...(group.memberIds || []), ...(group.userIsMember ? ['@user'] : [])])];
 export const messageAudience = (message, group) => Object.hasOwn(message, 'knownToIds') ? Array.isArray(message.knownToIds) ? message.knownToIds : [] : groupAudience(group);
 
 // A missing legacy scope uses the present roster; an explicit empty scope stays empty.
-export function readableGroupMessages(state, group, targetIds) {
+export function readableGroupMessages(state, group, targetIds, rows = state.conversations[group.id] || []) {
   if (!targetIds.length) return [];
-  return (state.conversations[group.id] || []).filter(message => {
+  return rows.filter(message => {
     const audience = messageAudience(message, group);
     const owners = new Set(audience.map(id => identityOwnerId(state, id)));
     return targetIds.every(id => owners.has(identityOwnerId(state, id)));
@@ -20,7 +20,7 @@ const time = item => item.publishedAt || [item.storyDate, item.timeLabel].filter
 
 // No writes, identity inference, file paths, or private-source expansion. Permissions
 // precede relationship ranking; every eligible record keeps its complete projection.
-export function readPhoneContext(state, { anchor, targetIds = [], publicOnly = false, excludeApps = [], excludeConversationId, defaultUser = '' } = {}) {
+export function readPhoneContext(state, { anchor, targetIds = [], publicOnly = false, excludeApps = [], excludeConversationId, defaultUser = '', messageScope = 'past' } = {}) {
   const people = new Map((state.contacts || []).map(person => [person.id, person]));
   const targets = [...new Set(targetIds)];
   const targetOwners = new Set(targets.map(id => identityOwnerId(state, id)));
@@ -36,15 +36,18 @@ export function readPhoneContext(state, { anchor, targetIds = [], publicOnly = f
     candidates.push({ row, rank: onlyPublic ? 2 : rank, index: candidates.length, createdAt: typeof createdAt === 'string' ? createdAt : '' });
   };
   if (!onlyPublic && !excluded.has('messages')) {
+    const currentGroups = messageScope === 'current-groups';
     const threads = [
       ...(state.contacts || []).map(contact => ({ id: contact.id, kind: 'private', knownToIds: ['@user', contact.id] })),
       ...(state.groups || []).map(group => ({ id: group.id, kind: 'group', group })),
     ];
     for (const thread of threads) {
-      if (thread.id === excludeConversationId) continue;
+      if (thread.id === excludeConversationId || currentGroups && !thread.group) continue;
       if (!thread.group && !targets.every(id => thread.knownToIds.some(member => identityOwnerId(state, member) === identityOwnerId(state, id)))) continue;
-      const qualified = thread.group ? readableGroupMessages(state, thread.group, targets) : state.conversations[thread.id] || [];
-      const stable = partitionHistory(qualified, anchor).past.flatMap(batch => batch.messages);
+      const source = state.conversations[thread.id] || [];
+      const selected = currentGroups ? anchor?.key ? currentMessages(source, anchor) : [] : source;
+      const qualified = thread.group ? readableGroupMessages(state, thread.group, targets, selected) : selected;
+      const stable = currentGroups ? qualified : partitionHistory(qualified, anchor).past.flatMap(batch => batch.messages);
       for (const message of stable) {
         const content = contextMessage(message, stable), { role, speakerId, ...body } = content;
         const authorId = speakerId || (role === 'user' ? '@user' : thread.id);

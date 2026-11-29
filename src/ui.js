@@ -122,7 +122,7 @@ export function mountPhone({ mount, store, messages, inspectPhone, diary, camera
   doc.head.append(fontStyle);
   const stylesheet = doc.createElement('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = phoneUrl('style.css?v=release-0.7.5');
+  stylesheet.href = phoneUrl('style.css?v=release-0.7.6');
   let stylesheetReady = false;
   stylesheet.onload = () => {
     stylesheetReady = true;

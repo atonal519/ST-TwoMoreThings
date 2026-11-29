@@ -194,7 +194,7 @@ export function createContextReader({ target, store, qqjBridgeProvider = () => g
       const thread = (state.conversations[id] || []).map(message => storySmsTransfer(message, id));
       const history = currentMessages(thread, current.batch).map(message => contextMessage(message, thread));
       const previousMessages = previousPhoneHistory(state, id, current.batch.key, thread);
-      const phoneContext = readPhoneContext(state, { defaultUser: target.user, anchor: current.batch, targetIds: [id], excludeApps: ['forum'], excludeConversationId: id });
+      const phoneContext = readPhoneContext(state, { defaultUser: target.user, anchor: current.batch, targetIds: [id], excludeApps: ['forum'], excludeConversationId: id, messageScope: 'current-groups' });
       const calendarReference = calendar.context([...current.story.map(item => item.text), messageText(history.at(-1) || {})].join('\n'), target.id);
       let related = '';
       const source = memorySources.select(), bridge = source.bridge;
@@ -298,7 +298,7 @@ export function createContextReader({ target, store, qqjBridgeProvider = () => g
       const selected = thread;
       const quoted = selected.flatMap(message => message.replyToId ? thread.filter(item => item.id === message.replyToId) : []);
       const sourceIds = [...selected, ...quoted].flatMap(message => Array.isArray(message.knownToIds) ? message.knownToIds : []);
-      const phoneContext = readPhoneContext(state, { defaultUser: target.user, anchor: current.batch, targetIds: group.memberIds, excludeApps: ['forum'], excludeConversationId: id });
+      const phoneContext = readPhoneContext(state, { defaultUser: target.user, anchor: current.batch, targetIds: group.memberIds, excludeApps: ['forum'], excludeConversationId: id, messageScope: 'current-groups' });
       const calendarReference = calendar.context([...current.story.map(item => item.text), messageText(history.at(-1) || {})].join('\n'), target.id);
       const members = group.memberIds.map(key => {
         const account = state.contacts.find(item => item.id === key);

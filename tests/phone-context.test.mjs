@@ -182,6 +182,7 @@ test('readers wait for an existing save and use its saved snapshot, including fa
 
 for (const hostKind of ['native', 'luker']) test(`${hostKind}: actual service requests use one permission path and exclude regenerated drafts without extra requests or saves`, async () => {
   const { h, target, store, reader, modelClient } = setup(hostKind), inputs = [];
+  store.read().conversations.ab[0].batch = readTimeline(target.messages);
   let answer;
   h.completion = (_path, init) => { const body = JSON.parse(init.body), input = JSON.parse(body.messages[1].content); inputs.push(input); return { choices: [{ message: { content: serialized(typeof answer === 'function' ? answer(input) : answer) } }] }; };
   const choose = value => { answer = value; };
